@@ -155,7 +155,129 @@
   }
 }
 
-/* VaniRx */
+/* VaniRx design system: soft aurora background, frosted glass panels, teal ink. */
+@theme inline {
+  --font-sans:
+    "Manrope", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali",
+    "Noto Sans Gujarati", ui-sans-serif, system-ui, sans-serif;
+  --color-primary-glow: var(--primary-glow);
+  --color-primary-soft: var(--primary-soft);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-morning: var(--morning);
+  --color-morning-soft: var(--morning-soft);
+  --color-morning-foreground: var(--morning-foreground);
+  --color-afternoon: var(--afternoon);
+  --color-afternoon-soft: var(--afternoon-soft);
+  --color-afternoon-foreground: var(--afternoon-foreground);
+  --color-night: var(--night);
+  --color-night-soft: var(--night-soft);
+  --color-night-foreground: var(--night-foreground);
+  --shadow-glass: var(--shadow-glass);
+  --shadow-glow: var(--shadow-glow);
+  --shadow-frame: var(--shadow-frame);
+}
+
+:root {
+  --radius: 1rem;
+  --background: oklch(0.972 0.014 195);
+  --foreground: oklch(0.23 0.035 225);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.23 0.035 225);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.23 0.035 225);
+  --primary: oklch(0.5 0.092 187);
+  --primary-foreground: oklch(0.99 0.005 190);
+  --primary-glow: oklch(0.7 0.13 168);
+  --primary-soft: oklch(0.95 0.035 185);
+  --secondary: oklch(0.95 0.02 195);
+  --secondary-foreground: oklch(0.3 0.05 200);
+  --muted: oklch(0.955 0.012 205);
+  --muted-foreground: oklch(0.47 0.03 225);
+  --accent: oklch(0.95 0.035 185);
+  --accent-foreground: oklch(0.34 0.07 190);
+  --destructive: oklch(0.56 0.19 20);
+  --destructive-foreground: oklch(0.99 0.005 20);
+  --destructive-soft: oklch(0.96 0.025 20);
+  --border: oklch(0.9 0.018 205);
+  --input: oklch(0.9 0.018 205);
+  --ring: oklch(0.6 0.1 187);
+  --ink: oklch(0.25 0.045 215);
+  --ink-foreground: oklch(0.985 0.008 190);
+  --ink-muted: oklch(0.84 0.03 195);
+  --success: oklch(0.6 0.13 160);
+  --success-soft: oklch(0.955 0.04 165);
+  --success-foreground: oklch(0.36 0.08 165);
+  --warning: oklch(0.72 0.15 75);
+  --warning-soft: oklch(0.965 0.04 88);
+  --warning-foreground: oklch(0.42 0.09 65);
+  --morning: oklch(0.76 0.15 80);
+  --morning-soft: oklch(0.97 0.045 92);
+  --morning-foreground: oklch(0.4 0.08 70);
+  --afternoon: oklch(0.7 0.17 50);
+  --afternoon-soft: oklch(0.965 0.035 62);
+  --afternoon-foreground: oklch(0.42 0.1 48);
+  --night: oklch(0.55 0.17 275);
+  --night-soft: oklch(0.96 0.025 280);
+  --night-foreground: oklch(0.36 0.12 275);
+  --shadow-glass:
+    0 1px 0 0 color-mix(in oklab, var(--card) 90%, transparent) inset,
+    0 10px 30px -14px color-mix(in oklab, var(--primary) 35%, transparent),
+    0 2px 6px -2px color-mix(in oklab, var(--foreground) 8%, transparent);
+  --shadow-glow: 0 14px 30px -12px color-mix(in oklab, var(--primary) 65%, transparent);
+  --shadow-frame: 0 40px 80px -30px color-mix(in oklab, var(--ink) 55%, transparent);
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+@utility bg-aurora {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60% 42% at 8% 4%, color-mix(in oklab, var(--primary-glow) 42%, transparent), transparent 72%),
+    radial-gradient(52% 38% at 98% 18%, color-mix(in oklab, var(--night) 20%, transparent), transparent 72%),
+    radial-gradient(75% 48% at 50% 108%, color-mix(in oklab, var(--primary) 32%, transparent), transparent 72%);
+}
+
+@utility glass {
+  background-color: color-mix(in oklab, var(--card) 68%, transparent);
+  backdrop-filter: blur(22px) saturate(1.5);
+  border: 1px solid color-mix(in oklab, var(--card) 85%, transparent);
+  box-shadow: var(--shadow-glass);
+}
+
+@utility glass-strong {
+  background-color: color-mix(in oklab, var(--card) 84%, transparent);
+  backdrop-filter: blur(28px) saturate(1.6);
+  border: 1px solid color-mix(in oklab, var(--card) 90%, transparent);
+  box-shadow: var(--shadow-glass);
+}
+
+@utility glass-ink {
+  color: var(--ink-foreground);
+  background-image: linear-gradient(
+    150deg,
+    color-mix(in oklab, var(--ink) 94%, transparent),
+    color-mix(in oklab, var(--primary) 82%, var(--ink)) 130%
+  );
+  backdrop-filter: blur(22px);
+  border: 1px solid color-mix(in oklab, var(--ink-foreground) 14%, transparent);
+  box-shadow: 0 24px 48px -24px color-mix(in oklab, var(--ink) 70%, transparent);
+}
+
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, var(--primary), var(--primary-glow));
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {
@@ -166,12 +288,36 @@
 @keyframes vanirx-fade-in {
   from {
     opacity: 0;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
+    transform: translateY(0);
   }
 }
 
 @utility animate-fadeIn {
-  animation: vanirx-fade-in 0.18s ease-out;
+  animation: vanirx-fade-in 0.22s ease-out;
+}
+
+@keyframes vanirx-eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@utility animate-eq {
+  transform-origin: center;
+  animation: vanirx-eq 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-eq,
+  .animate-fadeIn {
+    animation: none;
+  }
 }

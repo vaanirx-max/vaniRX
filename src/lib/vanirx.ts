@@ -23,6 +23,11 @@ export function getLanguage(code: LanguageCode): Language {
   return LANGUAGES.find((l) => l.code === code) ?? DEFAULT_LANGUAGE;
 }
 
+/** The supported language for a stored code, or null when the code is unknown. */
+export function findLanguage(code: string | null | undefined): Language | null {
+  return LANGUAGES.find((l) => l.code === code) ?? null;
+}
+
 /** Longest image (as a data URL) the server accepts; the browser shrinks photos well below this. */
 export const MAX_IMAGE_DATA_URL_LENGTH = 6_000_000;
 export const MAX_QUESTION_LENGTH = 2000;
@@ -48,16 +53,28 @@ export const cabinetCheckInputSchema = z.object({
 });
 export type CabinetCheckInput = z.infer<typeof cabinetCheckInputSchema>;
 
+/** Written by the AI in a dose slot when nothing is taken at that time. */
+export const NO_DOSE = "0";
+
+// The fields with defaults were added later; guides saved before them still load.
 export const medicineSchema = z.object({
   name: z.string(),
   genericComposition: z.string(),
+  brandNames: z.array(z.string()).default([]),
+  medicineType: z.string().default(""),
   plainPurpose: z.string(),
+  howItWorks: z.string().default(""),
   morningDose: z.string(),
   afternoonDose: z.string(),
   nightDose: z.string(),
   foodInstruction: z.string(),
   duration: z.string(),
+  howToTake: z.string().default(""),
+  missedDose: z.string().default(""),
+  storage: z.string().default(""),
+  precautions: z.array(z.string()).default([]),
 });
+export type Medicine = z.infer<typeof medicineSchema>;
 
 export const analysisSchema = z.object({
   title: z.string(),
@@ -79,6 +96,29 @@ export const analysisSchema = z.object({
   voiceSummaryScript: z.string(),
 });
 export type Analysis = z.infer<typeof analysisSchema>;
+
+/** Largest guide (as JSON text) the server will translate. */
+export const MAX_GUIDE_JSON_LENGTH = 40_000;
+
+export const translateInputSchema = z.object({
+  languageCode: languageCodeSchema,
+  analysis: analysisSchema.refine((a) => JSON.stringify(a).length <= MAX_GUIDE_JSON_LENGTH, {
+    message: "Guide is too long to translate",
+  }),
+});
+export type TranslateInput = z.infer<typeof translateInputSchema>;
+
+/** Longest text read aloud in one go. */
+export const MAX_NARRATION_LENGTH = 3000;
+
+export const narrateInputSchema = z.object({
+  languageCode: languageCodeSchema,
+  text: z.string().trim().min(1).max(MAX_NARRATION_LENGTH),
+});
+export type NarrateInput = z.infer<typeof narrateInputSchema>;
+export type NarrateResult =
+  | { ok: true; audioBase64: string; mimeType: string }
+  | { ok: false; reason: AiFailure };
 
 export const guideSchema = analysisSchema.extend({
   id: z.string(),
