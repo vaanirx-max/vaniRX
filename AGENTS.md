@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- All AI calls go through `src/lib/vanirx.server.ts` (Lovable AI Gateway SDK), exposed by server functions in `src/lib/vanirx.functions.ts`; the browser never calls a model directly. Why: the key must stay on the server.
+- Input limits, the guide shape and the language list live in `src/lib/vanirx.ts` and are shared by browser and server. Why: one source of truth for validation.
+- The server derives the language name from a validated language code, never from client text. Why: client text would go straight into the prompt.
+- `src/components/VaniRxApp.tsx` keeps the Tailwind palette classes (teal/slate/rose…) from the user's original code instead of semantic tokens. Why: the user supplied this design and it must match.
+- Photos are shrunk to JPEG in the browser (`src/lib/vanirx-image.ts`) before upload, and only a small thumbnail is stored. Why: request size and device storage limits.
+- `src/generated/ai-gateway` is generated; rerun `bunx ai-gateway generate --model <slug>` after changing the model.
