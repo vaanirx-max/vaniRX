@@ -50,6 +50,8 @@ export type AnalyzeInput = z.infer<typeof analyzeInputSchema>;
 export const cabinetCheckInputSchema = z.object({
   languageCode: languageCodeSchema,
   medicines: z.array(z.string().trim().min(1).max(300)).min(2).max(60),
+  /** English ingredient names for the official record look-up. */
+  ingredients: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
 });
 export type CabinetCheckInput = z.infer<typeof cabinetCheckInputSchema>;
 
@@ -60,6 +62,8 @@ export const NO_DOSE = "0";
 export const medicineSchema = z.object({
   name: z.string(),
   genericComposition: z.string(),
+  /** Active ingredients in English, used to look the medicine up in official records. */
+  ingredientsEnglish: z.array(z.string()).default([]),
   brandNames: z.array(z.string()).default([]),
   medicineType: z.string().default(""),
   plainPurpose: z.string(),
