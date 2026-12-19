@@ -159,7 +159,8 @@
 @theme inline {
   --font-sans:
     "Manrope", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali",
-    "Noto Sans Gujarati", ui-sans-serif, system-ui, sans-serif;
+    "Noto Sans Gujarati", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gurmukhi",
+    "Noto Sans Oriya", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
   --color-primary-glow: var(--primary-glow);
   --color-primary-soft: var(--primary-soft);
   --color-ink: var(--ink);

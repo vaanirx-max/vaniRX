@@ -24,14 +24,32 @@ function drawToJpeg(img: HTMLImageElement, maxSide: number, quality: number): st
   return canvas.toDataURL("image/jpeg", quality);
 }
 
+export interface PreparedImage {
+  scan: string;
+  thumbnail: string;
+}
+
 /**
  * Turns any picked image (phone photo, screenshot, sample drawing) into a JPEG the
  * AI can read, plus a small thumbnail that is cheap to keep in the cabinet.
  */
-export async function prepareImage(dataUrl: string): Promise<{ scan: string; thumbnail: string }> {
-  const img = await loadImage(dataUrl);
+export async function prepareImage(source: string): Promise<PreparedImage> {
+  const img = await loadImage(source);
   return {
-    scan: drawToJpeg(img, 1600, 0.85),
+    scan: drawToJpeg(img, 2000, 0.88),
     thumbnail: drawToJpeg(img, 240, 0.7),
   };
+}
+
+/**
+ * Shrinks a picked or captured photo straight from the file, so a large camera
+ * picture never has to be held in memory as text.
+ */
+export async function prepareImageFile(file: File): Promise<PreparedImage> {
+  const url = URL.createObjectURL(file);
+  try {
+    return await prepareImage(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

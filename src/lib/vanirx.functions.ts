@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import {
   analyzeInputSchema,
   cabinetCheckInputSchema,
+  interfaceTextInputSchema,
   narrateInputSchema,
   translateInputSchema,
 } from "./vanirx";
@@ -10,6 +11,7 @@ import {
   checkCabinetInteractions,
   narrateText,
   translateGuide,
+  translateInterface,
 } from "./vanirx.server";
 
 export const explainMedication = createServerFn({ method: "POST" })
@@ -27,3 +29,7 @@ export const narrate = createServerFn({ method: "POST" })
 export const checkCabinet = createServerFn({ method: "POST" })
   .inputValidator((d) => cabinetCheckInputSchema.parse(d))
   .handler(async ({ data }) => checkCabinetInteractions(data));
+
+export const loadInterfaceText = createServerFn({ method: "POST" })
+  .inputValidator((d) => interfaceTextInputSchema.parse(d))
+  .handler(async ({ data }) => translateInterface(data));

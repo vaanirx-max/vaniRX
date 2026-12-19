@@ -427,7 +427,6 @@ export function GuideTab({
                 </button>
               </div>
             </div>
-            <p className="mt-2 px-1 text-[11px] text-ink-muted">Powered by ElevenLabs</p>
           </div>
         </section>
 

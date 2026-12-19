@@ -1,22 +1,62 @@
 import { z } from "zod";
 
-export const LANGUAGES = [
-  { code: "en-US", label: "English", native: "English" },
-  { code: "hi-IN", label: "Hindi", native: "हिन्दी" },
-  { code: "mr-IN", label: "Marathi", native: "मराठी" },
-  { code: "ta-IN", label: "Tamil", native: "தமிழ்" },
-  { code: "te-IN", label: "Telugu", native: "తెలుగు" },
-  { code: "bn-IN", label: "Bengali", native: "বাংলা" },
-  { code: "gu-IN", label: "Gujarati", native: "ગુજરાતી" },
-  { code: "es-ES", label: "Spanish", native: "Español" },
-] as const;
+type BundledUi = "en-US" | "hi-IN" | "mr-IN" | "ta-IN" | "te-IN" | "bn-IN" | "gu-IN" | "es-ES";
 
-export type Language = (typeof LANGUAGES)[number];
-export type LanguageCode = Language["code"];
+interface LanguageDef {
+  code: string;
+  label: string;
+  native: string;
+  /** Interface text shipped with the app, shown until this language's own text has loaded. */
+  ui: BundledUi;
+  /** Code for the AI voice; left out when the voice has no setting for this language. */
+  speech?: string;
+  /** Script the AI must write in, for languages written in more than one. */
+  script?: string;
+  rtl?: true;
+}
 
-export const DEFAULT_LANGUAGE: Language = LANGUAGES[0];
+const LANGUAGE_LIST = [
+  { code: "en-US", label: "English", native: "English", ui: "en-US", speech: "en" },
+  { code: "hi-IN", label: "Hindi", native: "हिन्दी", ui: "hi-IN", speech: "hi" },
+  { code: "bn-IN", label: "Bengali", native: "বাংলা", ui: "bn-IN", speech: "bn" },
+  { code: "mr-IN", label: "Marathi", native: "मराठी", ui: "mr-IN", speech: "mr" },
+  { code: "te-IN", label: "Telugu", native: "తెలుగు", ui: "te-IN", speech: "te" },
+  { code: "ta-IN", label: "Tamil", native: "தமிழ்", ui: "ta-IN", speech: "ta" },
+  { code: "gu-IN", label: "Gujarati", native: "ગુજરાતી", ui: "gu-IN", speech: "gu" },
+  { code: "ur-IN", label: "Urdu", native: "اردو", ui: "hi-IN", speech: "ur", rtl: true },
+  { code: "kn-IN", label: "Kannada", native: "ಕನ್ನಡ", ui: "en-US", speech: "kn" },
+  { code: "or-IN", label: "Odia", native: "ଓଡ଼ିଆ", ui: "en-US" },
+  { code: "ml-IN", label: "Malayalam", native: "മലയാളം", ui: "en-US", speech: "ml" },
+  { code: "pa-IN", label: "Punjabi", native: "ਪੰਜਾਬੀ", ui: "hi-IN", speech: "pa", script: "Gurmukhi" },
+  { code: "as-IN", label: "Assamese", native: "অসমীয়া", ui: "bn-IN", speech: "as" },
+  { code: "mai-IN", label: "Maithili", native: "मैथिली", ui: "hi-IN", script: "Devanagari" },
+  { code: "sat-IN", label: "Santali", native: "संताली", ui: "hi-IN", script: "Devanagari" },
+  { code: "ks-IN", label: "Kashmiri", native: "کٲشُر", ui: "hi-IN", script: "Perso-Arabic", rtl: true },
+  { code: "ne-IN", label: "Nepali", native: "नेपाली", ui: "hi-IN", speech: "ne" },
+  { code: "kok-IN", label: "Konkani", native: "कोंकणी", ui: "mr-IN", script: "Devanagari" },
+  { code: "sd-IN", label: "Sindhi", native: "सिन्धी", ui: "hi-IN", speech: "sd", script: "Devanagari" },
+  { code: "doi-IN", label: "Dogri", native: "डोगरी", ui: "hi-IN", script: "Devanagari" },
+  { code: "mni-IN", label: "Manipuri", native: "মৈতৈলোন্", ui: "bn-IN", script: "Bengali" },
+  { code: "brx-IN", label: "Bodo", native: "बड़ो", ui: "hi-IN", script: "Devanagari" },
+  { code: "sa-IN", label: "Sanskrit", native: "संस्कृतम्", ui: "hi-IN" },
+  { code: "es-ES", label: "Spanish", native: "Español", ui: "es-ES", speech: "es" },
+] as const satisfies readonly LanguageDef[];
 
-const languageCodes = LANGUAGES.map((l) => l.code) as [LanguageCode, ...LanguageCode[]];
+export type LanguageCode = (typeof LANGUAGE_LIST)[number]["code"];
+export interface Language extends LanguageDef {
+  code: LanguageCode;
+}
+export const LANGUAGES: readonly Language[] = LANGUAGE_LIST;
+
+const FIRST_LANGUAGE = LANGUAGE_LIST[0];
+export const DEFAULT_LANGUAGE: Language = FIRST_LANGUAGE;
+
+/** How the AI is told which language to write in. */
+export function languagePromptName(lang: Language): string {
+  return `${lang.label} (${lang.native})${lang.script ? `, written in ${lang.script} script` : ""}`;
+}
+
+const languageCodes = LANGUAGE_LIST.map((l) => l.code) as [LanguageCode, ...LanguageCode[]];
 export const languageCodeSchema = z.enum(languageCodes);
 
 export function getLanguage(code: LanguageCode): Language {
@@ -136,6 +176,13 @@ export type Guide = z.infer<typeof guideSchema>;
 
 export type AiFailure = "credits" | "busy" | "failed";
 export type AnalyzeResult = { ok: true; analysis: Analysis } | { ok: false; reason: AiFailure };
+export const interfaceTextInputSchema = z.object({ languageCode: languageCodeSchema });
+export type InterfaceTextInput = z.infer<typeof interfaceTextInputSchema>;
+/** Interface text keyed like the English dictionary; only checked entries are returned. */
+export type InterfaceTextResult =
+  | { ok: true; messages: Record<string, string> }
+  | { ok: false; reason: AiFailure };
+
 export type CabinetCheckResult = { ok: true; text: string } | { ok: false; reason: AiFailure };
 
 /** True when a dose slot (morning / afternoon / night) actually has a dose in it. */

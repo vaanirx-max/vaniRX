@@ -8,11 +8,18 @@ import { GuideTab } from "@/components/vanirx/GuideTab";
 import { LanguageSheet } from "@/components/vanirx/LanguageSheet";
 import { ScanTab } from "@/components/vanirx/ScanTab";
 import { useNarration } from "@/hooks/use-narration";
-import { createTranslator, type MessageKey } from "@/lib/i18n";
+import {
+  checkedMessages,
+  createTranslator,
+  INTERFACE_TEXT_VERSION,
+  type MessageKey,
+  type Messages,
+} from "@/lib/i18n";
 import { getSpeechRecognition, type SpeechRecognitionLike } from "@/lib/speech-recognition";
 import {
   checkCabinet,
   explainMedication,
+  loadInterfaceText,
   translateMedicationGuide,
 } from "@/lib/vanirx.functions";
 import {
@@ -23,10 +30,27 @@ import {
   type Guide,
   type Language,
 } from "@/lib/vanirx";
-import { prepareImage } from "@/lib/vanirx-image";
+import { prepareImage, prepareImageFile, type PreparedImage } from "@/lib/vanirx-image";
 
 const CABINET_STORAGE_KEY = "vanirx_cabinet_v1";
 const LANGUAGE_STORAGE_KEY = "vanirx_language_v1";
+
+const INTERFACE_STORAGE_PREFIX = "vanirx_ui_v1_";
+
+/** Interface text loaded earlier for a language, if it still matches the current English text. */
+function readInterfaceText(code: string): Partial<Messages> | null {
+  try {
+    const stored = localStorage.getItem(INTERFACE_STORAGE_PREFIX + code);
+    if (!stored) return null;
+    const parsed = z
+      .object({ version: z.string(), messages: z.record(z.string(), z.unknown()) })
+      .safeParse(JSON.parse(stored));
+    if (!parsed.success || parsed.data.version !== INTERFACE_TEXT_VERSION) return null;
+    return checkedMessages(parsed.data.messages);
+  } catch {
+    return null;
+  }
+}
 
 type Tab = "scan" | "result" | "cabinet";
 
@@ -70,10 +94,16 @@ export function VaniRxApp() {
   const [activeTab, setActiveTab] = useState<Tab>("scan");
   const [selectedLang, setSelectedLang] = useState<Language>(DEFAULT_LANGUAGE);
   const [showLanguages, setShowLanguages] = useState(false);
-  const t = useMemo(() => createTranslator(selectedLang.code), [selectedLang.code]);
+  const [loadedText, setLoadedText] = useState<{ code: string; messages: Partial<Messages> } | null>(
+    null,
+  );
+  const ownText = loadedText?.code === selectedLang.code ? loadedText.messages : null;
+  const t = useMemo(() => createTranslator(selectedLang, ownText), [selectedLang, ownText]);
 
   // Scan inputs
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [pickedPhoto, setPickedPhoto] = useState<PreparedImage | null>(null);
+  const pickTokenRef = useRef(0);
   const [questionText, setQuestionText] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [voiceError, setVoiceError] = useState<MessageKey | null>(null);
@@ -98,6 +128,7 @@ export function VaniRxApp() {
   const explain = useServerFn(explainMedication);
   const explainMutation = useMutation({ mutationFn: explain });
   const translate = useServerFn(translateMedicationGuide);
+  const fetchInterfaceText = useServerFn(loadInterfaceText);
   const runCabinetCheck = useServerFn(checkCabinet);
   const cabinetMutation = useMutation({ mutationFn: runCabinetCheck });
 
@@ -142,6 +173,39 @@ export function VaniRxApp() {
       recognitionRef.current = null;
     };
   }, []);
+
+  // Languages without bundled interface text get theirs once, then keep it on this device.
+  useEffect(() => {
+    const lang = selectedLang;
+    if (lang.ui === lang.code) return;
+    const stored = readInterfaceText(lang.code);
+    if (stored) {
+      setLoadedText({ code: lang.code, messages: stored });
+      return;
+    }
+    let cancelled = false;
+    fetchInterfaceText({ data: { languageCode: lang.code } })
+      .then((response) => {
+        if (cancelled || !response.ok) return;
+        const messages = checkedMessages(response.messages);
+        setLoadedText({ code: lang.code, messages });
+        try {
+          localStorage.setItem(
+            INTERFACE_STORAGE_PREFIX + lang.code,
+            JSON.stringify({ version: INTERFACE_TEXT_VERSION, messages }),
+          );
+        } catch {
+          // Without storage the text is simply loaded again next time.
+        }
+      })
+      .catch(() => {
+        // The bundled fallback language stays on screen.
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLang.code]);
 
   const selectLanguage = (lang: Language) => {
     setShowLanguages(false);
@@ -231,20 +295,31 @@ export function VaniRxApp() {
 
   const handlePickFile = (file: File) => {
     setAnalysisError(null);
-    if (!file.type.startsWith("image/")) {
+    // Some phones report no type for camera or gallery pictures, so only clear non-pictures are refused.
+    if (file.type !== "" && !file.type.startsWith("image/")) {
       setAnalysisError("error.notImage");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") setImagePreview(reader.result);
-    };
-    reader.onerror = () => setAnalysisError("error.photoOpen");
-    reader.readAsDataURL(file);
+    const token = ++pickTokenRef.current;
+    prepareImageFile(file)
+      .then((prepared) => {
+        if (token !== pickTokenRef.current) return;
+        setPickedPhoto(prepared);
+        setImagePreview(prepared.scan);
+      })
+      .catch(() => {
+        if (token === pickTokenRef.current) setAnalysisError("error.photoOpen");
+      });
+  };
+
+  const removePhoto = () => {
+    pickTokenRef.current += 1;
+    setPickedPhoto(null);
+    setImagePreview(null);
   };
 
   const clearInputs = () => {
-    setImagePreview(null);
+    removePhoto();
     setQuestionText("");
     setAnalysisError(null);
     setVoiceError(null);
@@ -266,8 +341,9 @@ export function VaniRxApp() {
     const lang = selectedLang;
 
     try {
-      let prepared: { scan: string; thumbnail: string } | null = null;
-      if (imagePreview) {
+      let prepared: PreparedImage | null =
+        pickedPhoto && pickedPhoto.scan === imagePreview ? pickedPhoto : null;
+      if (imagePreview && !prepared) {
         try {
           prepared = await prepareImage(imagePreview);
         } catch {
@@ -382,6 +458,7 @@ export function VaniRxApp() {
   return (
     <div
       lang={selectedLang.code}
+      dir={selectedLang.rtl ? "rtl" : "ltr"}
       className="bg-aurora relative flex h-dvh w-full flex-col overflow-hidden text-foreground md:flex-row"
     >
       {/* Phone: top bar */}
@@ -461,9 +538,11 @@ export function VaniRxApp() {
               voiceError={voiceError ? t(voiceError) : ""}
               analysisError={analysisError ? t(analysisError) : ""}
               onPickFile={handlePickFile}
-              onRemovePhoto={() => setImagePreview(null)}
+              onRemovePhoto={removePhoto}
               onSelectSample={(image, prompt) => {
                 setAnalysisError(null);
+                pickTokenRef.current += 1;
+                setPickedPhoto(null);
                 setImagePreview(image);
                 setQuestionText(prompt);
               }}

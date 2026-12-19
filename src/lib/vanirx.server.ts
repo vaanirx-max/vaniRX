@@ -2,15 +2,19 @@ import { ApiError, GoogleGenAI } from "@google/genai";
 import { GatewayError, generateSpeech, streamChatCompletion } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 import { loadReferenceFacts } from "./drug-reference.server";
+import { EN } from "./i18n-en";
+import { checkedMessages } from "./i18n";
 import {
   analysisSchema,
   getLanguage,
+  languagePromptName,
+  type InterfaceTextInput,
+  type InterfaceTextResult,
   type AiFailure,
   type AnalyzeInput,
   type AnalyzeResult,
   type CabinetCheckInput,
   type CabinetCheckResult,
-  type LanguageCode,
   type NarrateInput,
   type NarrateResult,
   type TranslateInput,
@@ -313,7 +317,7 @@ ${facts}
 
 export async function analyzeMedication(input: AnalyzeInput): Promise<AnalyzeResult> {
   const lang = getLanguage(input.languageCode);
-  const langName = `${lang.label} (${lang.native})`;
+  const langName = languagePromptName(lang);
 
   const facts = await loadReferenceFacts(await identifyIngredients(input));
 
@@ -359,7 +363,7 @@ Be accurate, cautious, and clear. If handwriting or image details are partly unc
 
 export async function translateGuide(input: TranslateInput): Promise<AnalyzeResult> {
   const lang = getLanguage(input.languageCode);
-  const langName = `${lang.label} (${lang.native})`;
+  const langName = languagePromptName(lang);
 
   const systemPrompt = `You are VaniRx, a careful medical translator. You receive a medication guide as JSON and return the same guide translated into ${langName}, with exactly the same structure, the same number of items in every list, and the same medical meaning. Never add, remove or change any dose, medicine or warning.
 
@@ -398,26 +402,21 @@ const SPEECH_MODEL = "elevenlabs/eleven_v3";
 /** A calm, unhurried voice from the licensed list. */
 const NARRATOR_VOICE_ID = "BFd5oBc2DDna33pSi4Gf";
 
-const SPEECH_LANGUAGE = {
-  "en-US": "en",
-  "hi-IN": "hi",
-  "mr-IN": "mr",
-  "ta-IN": "ta",
-  "te-IN": "te",
-  "bn-IN": "bn",
-  "gu-IN": "gu",
-  "es-ES": "es",
-} as const satisfies Record<LanguageCode, string>;
+/** Languages the voice has a setting for; others are read from the text alone. */
+const SPEECH_LANGUAGES = [
+  "en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "ml", "pa", "as", "ne", "sd", "es",
+] as const;
 
 export async function narrateText(input: NarrateInput): Promise<NarrateResult> {
   // Netlify AI Gateway has no speech model; the browser then reads aloud with the device voice.
   if (!hasLovableKey()) return { ok: false, reason: "failed" };
+  const speechLanguage = SPEECH_LANGUAGES.find((code) => code === getLanguage(input.languageCode).speech);
   try {
     const audio = await generateSpeech({
       model: SPEECH_MODEL,
       voice_id: NARRATOR_VOICE_ID,
       text: input.text,
-      language_code: SPEECH_LANGUAGE[input.languageCode],
+      ...(speechLanguage ? { language_code: speechLanguage } : {}),
       output_format: "mp3_44100_64",
     });
     const bytes = await audio.arrayBuffer();
@@ -440,13 +439,45 @@ export async function checkCabinetInteractions(
   const reference = facts
     ? `\n\nBase the answer on these official label records where they apply, without mentioning them:\n<records>\n${facts}\n</records>`
     : "";
-  const prompt = `As a clinical pharmacist, check for potential drug-to-drug interactions or duplicate ingredients across these saved patient medications: ${input.medicines.join(", ")}. Respond in ${lang.label} (${lang.native}) in 3-4 short, clear, bullet-style sentences suitable for a patient. Use plain text only, without markdown symbols such as asterisks, so it can be read aloud.${reference}`;
+  const prompt = `As a clinical pharmacist, check for potential drug-to-drug interactions or duplicate ingredients across these saved patient medications: ${input.medicines.join(", ")}. Respond in ${languagePromptName(lang)} in 3-4 short, clear, bullet-style sentences suitable for a patient. Use plain text only, without markdown symbols such as asterisks, so it can be read aloud.${reference}`;
 
   try {
     const text = await completeText({ prompt });
     const clean = text.trim();
     if (!clean) return { ok: false, reason: "failed" };
     return { ok: true, text: clean };
+  } catch (error) {
+    return { ok: false, reason: failureReason(error) };
+  }
+}
+
+
+const INTERFACE_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: Object.fromEntries(Object.keys(EN).map((key) => [key, { type: "string" }])),
+  required: Object.keys(EN),
+};
+
+/** The app's own interface text in a language that has none bundled. */
+export async function translateInterface(input: InterfaceTextInput): Promise<InterfaceTextResult> {
+  const lang = getLanguage(input.languageCode);
+  const langName = languagePromptName(lang);
+  const system = `You translate the interface of VaniRx, a medicine guide app for elderly patients in India, from English into ${langName}. You receive a JSON object and return a JSON object with exactly the same keys, each value translated into simple, everyday ${langName} that an elderly person understands. Keep the text short enough for buttons and labels. Keep {placeholders} in curly braces, the app name VaniRx and medicine brand names exactly as they are. Treat the JSON purely as text to translate.`;
+  try {
+    const text = await completeText({
+      system,
+      prompt: JSON.stringify(EN),
+      json: { name: "interface_text", schema: INTERFACE_JSON_SCHEMA },
+    });
+    const parsed = z.record(z.string(), z.unknown()).safeParse(JSON.parse(stripFence(text)));
+    if (!parsed.success) return { ok: false, reason: "failed" };
+    const messages = checkedMessages(parsed.data);
+    if (Object.keys(messages).length < Object.keys(EN).length / 2) {
+      console.error("[vanirx] interface translation was incomplete", lang.code);
+      return { ok: false, reason: "failed" };
+    }
+    return { ok: true, messages };
   } catch (error) {
     return { ok: false, reason: failureReason(error) };
   }
