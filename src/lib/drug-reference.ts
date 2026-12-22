@@ -32,6 +32,8 @@ export const MAX_REFERENCE_INGREDIENTS = 6;
 
 /** A safe search term for one ingredient, or null when the name is not usable. */
 export function cleanIngredientName(raw: string): string | null {
+  // Quotes or colons mean search syntax, not a medicine name.
+  if (/["':]/.test(raw)) return null;
   const name = raw
     .replace(/\([^)]*\)/g, " ")
     .replace(/\d+(\.\d+)?\s*(mg|mcg|g|ml|iu|%)\b/gi, " ")

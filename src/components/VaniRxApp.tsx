@@ -527,7 +527,7 @@ export function VaniRxApp() {
       </aside>
 
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]">
-        <div className="mx-auto w-full max-w-xl px-4 py-4 md:max-w-4xl md:px-6 md:py-6 lg:px-8">
+        <div className="mx-auto w-full max-w-xl px-4 py-4 md:max-w-5xl md:px-6 md:py-6 lg:px-8">
           {activeTab === "scan" && (
             <ScanTab
               t={t}

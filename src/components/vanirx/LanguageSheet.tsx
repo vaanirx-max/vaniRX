@@ -12,14 +12,14 @@ interface Props {
 export function LanguageSheet({ t, selected, onSelect, onClose }: Props) {
   return (
     <div
-      className="absolute inset-0 z-50 flex items-end justify-center bg-ink/45 p-3 backdrop-blur-sm animate-fadeIn sm:items-center"
+      className="absolute inset-0 z-50 flex items-end justify-center bg-ink/60 p-3 backdrop-blur-md animate-fadeIn sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-labelledby="language-sheet-title"
       onClick={onClose}
     >
       <div
-        className="glass-strong flex max-h-[85%] w-full max-w-md flex-col rounded-4xl p-5"
+        className="flex max-h-[85%] w-full max-w-md flex-col rounded-4xl border border-border bg-card p-5 shadow-glass md:max-w-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 pb-4">
@@ -39,7 +39,7 @@ export function LanguageSheet({ t, selected, onSelect, onClose }: Props) {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 overflow-y-auto pb-1">
+        <div className="grid grid-cols-2 gap-2.5 overflow-y-auto pb-1 md:grid-cols-3">
           {LANGUAGES.map((lang) => {
             const active = lang.code === selected.code;
             return (
@@ -52,7 +52,7 @@ export function LanguageSheet({ t, selected, onSelect, onClose }: Props) {
                 className={`flex min-h-16 items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left transition-all ${
                   active
                     ? "border-primary bg-primary-soft text-accent-foreground shadow-glass"
-                    : "border-border bg-card/70 text-foreground hover:border-primary/50"
+                    : "border-border bg-muted/50 text-foreground hover:border-primary/50"
                 }`}
               >
                 <span className="min-w-0">

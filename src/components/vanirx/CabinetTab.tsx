@@ -102,7 +102,7 @@ export function CabinetTab({
           <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">{t("cabinet.emptyText")}</p>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-3 md:grid-cols-2">
           {savedMeds.map((item) => (
             <li
               key={item.id}
