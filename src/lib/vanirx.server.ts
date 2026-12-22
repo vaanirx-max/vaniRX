@@ -33,6 +33,18 @@ function hasLovableKey(): boolean {
   return Boolean(process.env["LOVABLE_API_KEY"]?.trim());
 }
 
+/** The owner's own Gemini key (Google AI Studio). When set, text and photo calls use it first. */
+function ownGeminiKey(): string | null {
+  return process.env["GEMINI_API_KEY"]?.trim() || null;
+}
+
+/** Models tried in order with the owner's key; the first one the key may use is kept. */
+function ownGeminiModels(): string[] {
+  const chosen = process.env["GEMINI_MODEL"]?.trim();
+  return [...(chosen ? [chosen] : []), NETLIFY_MODEL, "gemini-flash-latest"];
+}
+let workingOwnModel: string | undefined;
+
 let gemini: GoogleGenAI | undefined;
 function netlifyGemini(): GoogleGenAI {
   gemini ??= new GoogleGenAI({});
@@ -54,8 +66,47 @@ function parseDataUrl(dataUrl: string): { mimeType: string; data: string } {
   return { mimeType: match[1], data: match[2] };
 }
 
+async function geminiText(client: GoogleGenAI, model: string, req: CompletionRequest): Promise<string> {
+  const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
+    { text: req.prompt },
+  ];
+  if (req.imageDataUrl) parts.push({ inlineData: parseDataUrl(req.imageDataUrl) });
+
+  const response = await client.models.generateContent({
+    model,
+    contents: [{ role: "user", parts }],
+    config: {
+      ...(req.system ? { systemInstruction: req.system } : {}),
+      ...(req.json
+        ? { responseMimeType: "application/json", responseJsonSchema: req.json.schema }
+        : {}),
+    },
+  });
+  return response.text ?? "";
+}
+
 /** Runs one model call and returns the full reply text. */
 async function completeText(req: CompletionRequest): Promise<string> {
+  const ownKey = ownGeminiKey();
+  if (ownKey) {
+    const client = new GoogleGenAI({ apiKey: ownKey });
+    const models = workingOwnModel ? [workingOwnModel] : ownGeminiModels();
+    let lastError: unknown;
+    for (const model of models) {
+      try {
+        const text = await geminiText(client, model, req);
+        workingOwnModel = model;
+        return text;
+      } catch (error) {
+        lastError = error;
+        // A model this key cannot use: try the next one. Anything else is a real failure.
+        if (!(error instanceof ApiError) || (error.status !== 404 && error.status !== 403)) break;
+        console.error("[vanirx] Gemini model not available for this key", model, error.status);
+      }
+    }
+    throw lastError;
+  }
+
   if (hasLovableKey()) {
     const stream = await streamChatCompletion({
       model: MODEL,
@@ -89,22 +140,7 @@ async function completeText(req: CompletionRequest): Promise<string> {
     return text;
   }
 
-  const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
-    { text: req.prompt },
-  ];
-  if (req.imageDataUrl) parts.push({ inlineData: parseDataUrl(req.imageDataUrl) });
-
-  const response = await netlifyGemini().models.generateContent({
-    model: NETLIFY_MODEL,
-    contents: [{ role: "user", parts }],
-    config: {
-      ...(req.system ? { systemInstruction: req.system } : {}),
-      ...(req.json
-        ? { responseMimeType: "application/json", responseJsonSchema: req.json.schema }
-        : {}),
-    },
-  });
-  return response.text ?? "";
+  return geminiText(netlifyGemini(), NETLIFY_MODEL, req);
 }
 
 const stringArray = { type: "array", items: { type: "string" } } as const;
@@ -254,7 +290,7 @@ function failureReason(error: unknown): AiFailure {
     if (error.httpStatus === 402) return "credits";
     if (error.httpStatus === 429) return "busy";
   } else if (error instanceof ApiError) {
-    console.error("[vanirx] Netlify AI Gateway error", error.status, error.message);
+    console.error("[vanirx] Gemini error", error.status, error.message);
     if (error.status === 402) return "credits";
     if (error.status === 429) return "busy";
   } else {

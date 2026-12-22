@@ -32,6 +32,7 @@ use the editor.
 ## Project rules
 
 - All AI calls go through `src/lib/vanirx.server.ts` (Lovable AI Gateway SDK), exposed by server functions in `src/lib/vanirx.functions.ts`; the browser never calls a model directly. Why: the key must stay on the server.
+- When the `GEMINI_API_KEY` secret is set, text and photo calls use the owner's own Gemini key before the Lovable gateway; speech stays on the gateway with the device voice as fallback. Why: the owner chose a free provider while workspace AI credits are out.
 - Input limits, the guide shape and the language list live in `src/lib/vanirx.ts` and are shared by browser and server. Why: one source of truth for validation.
 - The server derives the language name from a validated language code, never from client text. Why: client text would go straight into the prompt.
 - `src/components/VaniRxApp.tsx` keeps the Tailwind palette classes (teal/slate/rose…) from the user's original code instead of semantic tokens. Why: the user supplied this design and it must match.
