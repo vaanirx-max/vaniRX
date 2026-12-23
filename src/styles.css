@@ -241,6 +241,14 @@ body {
   font-family: var(--font-sans);
 }
 
+.language-panel {
+  background-color: color-mix(in oklab, var(--card) 88%, transparent);
+  background-image: radial-gradient(ellipse at top left, color-mix(in oklab, var(--primary-glow) 17%, transparent), transparent 65%);
+  backdrop-filter: blur(32px) saturate(1.4);
+  border: 1px solid color-mix(in oklab, var(--card) 90%, transparent);
+  box-shadow: var(--shadow-frame), var(--shadow-glass);
+}
+
 @utility bg-aurora {
   background-color: var(--background);
   background-image:

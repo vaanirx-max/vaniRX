@@ -60,6 +60,48 @@ interface CompletionRequest {
   json?: JsonSchemaFormat;
 }
 
+class GeminiConnectionError extends Error {
+  constructor(readonly status: number) {
+    super("Gemini connection request failed");
+  }
+}
+
+/** The connector holds the owner's credential; only connection credentials reach this server. */
+async function connectedGeminiText(req: CompletionRequest): Promise<string> {
+  const parts = [
+    { text: req.prompt },
+    ...(req.imageDataUrl ? [{ inlineData: parseDataUrl(req.imageDataUrl) }] : []),
+  ];
+  const response = await fetch(
+    `https://connector-gateway.lovable.dev/udc_vanirx_gemini/v1beta/models/${NETLIFY_MODEL}:generateContent`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}`,
+        "X-Connection-Api-Key": process.env["UDC_VANIRX_GEMINI_API_KEY"] ?? "",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        ...(req.system ? { systemInstruction: { parts: [{ text: req.system }] } } : {}),
+        ...(req.json ? { generationConfig: {
+          responseMimeType: "application/json",
+          responseJsonSchema: req.json.schema,
+        } } : {}),
+      }),
+    },
+  );
+  if (!response.ok) {
+    // Provider bodies can contain credential-bearing URLs; never log or return them.
+    throw new GeminiConnectionError(response.status);
+  }
+  const body = await response.json() as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+  };
+  return body.candidates?.[0]?.content?.parts
+    ?.filter((part) => !part.thought).map((part) => part.text ?? "").join("") ?? "";
+}
+
 function parseDataUrl(dataUrl: string): { mimeType: string; data: string } {
   const match = /^data:([^;,]+);base64,(.*)$/s.exec(dataUrl);
   if (!match?.[1] || !match[2]) throw new Error("Unsupported image data URL");
@@ -87,6 +129,9 @@ async function geminiText(client: GoogleGenAI, model: string, req: CompletionReq
 
 /** Runs one model call and returns the full reply text. */
 async function completeText(req: CompletionRequest): Promise<string> {
+  if (process.env["UDC_VANIRX_GEMINI_API_KEY"] && process.env["LOVABLE_API_KEY"]) {
+    return connectedGeminiText(req);
+  }
   const ownKey = ownGeminiKey();
   if (ownKey) {
     const client = new GoogleGenAI({ apiKey: ownKey });
@@ -290,11 +335,15 @@ function failureReason(error: unknown): AiFailure {
     if (error.httpStatus === 402) return "credits";
     if (error.httpStatus === 429) return "busy";
   } else if (error instanceof ApiError) {
-    console.error("[vanirx] Gemini error", error.status, error.message);
+    console.error("[vanirx] Gemini error", error.status);
+    if (error.status === 402) return "credits";
+    if (error.status === 429) return "busy";
+  } else if (error instanceof GeminiConnectionError) {
+    console.error("[vanirx] Gemini connection status", error.status);
     if (error.status === 402) return "credits";
     if (error.status === 429) return "busy";
   } else {
-    console.error("[vanirx] AI call failed", error);
+    console.error("[vanirx] AI call failed");
   }
   return "failed";
 }
@@ -335,7 +384,9 @@ async function identifyIngredients(input: AnalyzeInput): Promise<string[]> {
     const parsed = ingredientsSchema.safeParse(JSON.parse(stripFence(text)));
     return parsed.success ? parsed.data.ingredients : [];
   } catch (error) {
-    failureReason(error);
+    if (error instanceof GatewayError || error instanceof ApiError || error instanceof GeminiConnectionError) {
+      throw error;
+    }
     return [];
   }
 }
@@ -355,7 +406,12 @@ export async function analyzeMedication(input: AnalyzeInput): Promise<AnalyzeRes
   const lang = getLanguage(input.languageCode);
   const langName = languagePromptName(lang);
 
-  const facts = await loadReferenceFacts(await identifyIngredients(input));
+  let facts: string;
+  try {
+    facts = await loadReferenceFacts(await identifyIngredients(input));
+  } catch (error) {
+    return { ok: false, reason: failureReason(error) };
+  }
 
   const systemPrompt = `You are VaniRx, a compassionate, crystal-clear clinical pharmacist and patient educator.
 Your job is to analyze medicine strips, boxes, handwritten prescriptions, or patient medication questions, and explain them simply so an elderly patient or caregiver can understand safely.

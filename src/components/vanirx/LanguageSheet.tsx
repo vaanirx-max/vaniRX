@@ -1,4 +1,6 @@
-import { CheckCircle2, X } from "lucide-react";
+import { CheckCircle2, Languages, X } from "lucide-react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Dialog, DialogPortal, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import type { Translate } from "@/lib/i18n";
 import { LANGUAGES, type Language } from "@/lib/vanirx";
 
@@ -11,35 +13,35 @@ interface Props {
 
 export function LanguageSheet({ t, selected, onSelect, onClose }: Props) {
   return (
-    <div
-      className="absolute inset-0 z-50 flex items-end justify-center bg-ink/60 p-3 backdrop-blur-md animate-fadeIn sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="language-sheet-title"
-      onClick={onClose}
-    >
-      <div
-        className="flex max-h-[85%] w-full max-w-md flex-col rounded-4xl border border-border bg-card p-5 shadow-glass md:max-w-2xl"
-        onClick={(e) => e.stopPropagation()}
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogPortal>
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-md animate-fadeIn" />
+      <DialogPrimitive.Content
+        lang={selected.code}
+        dir={selected.rtl ? "rtl" : "ltr"}
+        className="language-panel fixed inset-x-3 bottom-3 z-50 mx-auto flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-2xl min-h-0 flex-col overflow-hidden rounded-4xl p-5 outline-hidden animate-fadeIn sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-3rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:p-7"
       >
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 pb-4">
           <div className="min-w-0">
-            <h2 id="language-sheet-title" className="text-lg font-extrabold text-foreground">
+            <span aria-hidden="true" className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-gradient text-primary-foreground shadow-glow"><Languages className="size-6" /></span>
+            <DialogTitle className="text-xl font-extrabold leading-snug tracking-tight text-foreground sm:text-2xl">
               {t("lang.title")}
-            </h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">{t("lang.subtitle")}</p>
+            </DialogTitle>
+            <DialogDescription className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">{t("lang.subtitle")}</DialogDescription>
           </div>
-          <button
+          <DialogClose
             type="button"
-            onClick={onClose}
             aria-label={t("common.close")}
             className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-secondary"
           >
             <X className="size-5" />
-          </button>
+          </DialogClose>
         </div>
-
-        <div className="grid grid-cols-2 gap-2.5 overflow-y-auto pb-1 md:grid-cols-3">
+        <div className="mb-4 flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-primary/15 bg-primary-soft/70 px-4 py-3">
+          <span className="min-w-0 truncate text-sm font-bold text-accent-foreground" lang={selected.code}>{selected.native} <span className="font-medium text-muted-foreground"> / {selected.label}</span></span>
+          <CheckCircle2 aria-hidden="true" className="size-5 shrink-0 text-primary" />
+        </div>
+        <div className="grid min-h-0 grid-cols-2 gap-2 overflow-y-auto overscroll-contain pr-1 pb-1 sm:grid-cols-3">
           {LANGUAGES.map((lang) => {
             const active = lang.code === selected.code;
             return (
@@ -49,10 +51,10 @@ export function LanguageSheet({ t, selected, onSelect, onClose }: Props) {
                 lang={lang.code}
                 aria-pressed={active}
                 onClick={() => onSelect(lang)}
-                className={`flex min-h-16 items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left transition-all ${
+                className={`flex min-h-18 items-center justify-between gap-2 rounded-2xl border px-3 py-3 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                   active
                     ? "border-primary bg-primary-soft text-accent-foreground shadow-glass"
-                    : "border-border bg-muted/50 text-foreground hover:border-primary/50"
+                    : "border-card/80 bg-card/55 text-foreground shadow-xs hover:border-primary/40 hover:bg-card/90"
                 }`}
               >
                 <span className="min-w-0">
@@ -66,7 +68,8 @@ export function LanguageSheet({ t, selected, onSelect, onClose }: Props) {
             );
           })}
         </div>
-      </div>
-    </div>
+      </DialogPrimitive.Content>
+      </DialogPortal>
+    </Dialog>
   );
 }
