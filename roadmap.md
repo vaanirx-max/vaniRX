@@ -1,5 +1,11 @@
-# Current work
-- Connect the owner's Gemini account and test medicine questions and sample photos.
-- Refine the glass language picker and verify all 24 choices on phone and desktop.
-- Check saved guides, language switching, uploads, and voice fallback.
-- Run tests and final checks; record anything needing a real device or provider access.
+# Remaining verification
+- Sample-photo explanation and existing-guide translation: the sample request hit Google's quota; wait for provider quota recovery before another attempt.
+- Spoken playback quality and physical phone camera capture: need checks on a real phone.
+
+# Verified
+- Secure Gemini connection; real text and uploaded-photo explanations.
+- Premium language picker with 24 choices, desktop keyboard dismissal, and phone navigation.
+- Hindi interface switching and Kannada interface loading.
+- Cabinet interaction advice, saving, and persistence after reload.
+- ElevenLabs credit is absent from the interface.
+- All 11 automated tests passed.
